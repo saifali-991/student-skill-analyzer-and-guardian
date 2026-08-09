@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skill Gap Analyzer // Terminal</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+
+:root {
+    --bg: #08090c;
+    --bg-soft: #0e1015;
+    --surface: rgba(255,255,255,0.035);
+    --surface-strong: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.09);
+    --border-hover: rgba(255,140,66,0.55);
+    --orange: #ff7a29;
+    --orange-soft: #ffb27a;
+    --cyan: #33e6d8;
+    --text: #eef0f4;
+    --text-dim: #9298a6;
+    --text-faint: #565c6b;
+    --green: #4ade80;
+    --red: #f87171;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    position: relative;
+    overflow-x: hidden;
+    min-height: 100vh;
+}
+
+/* ---------- BACKGROUND CANVAS ---------- */
+
+#bgCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255,122,41,0.10), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 90%, rgba(51,230,216,0.06), transparent),
+        var(--bg);
+}
+
+.scanline-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.012) 0px,
+        rgba(255,255,255,0.012) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    opacity: 0.5;
+}
+
+.noise-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 100% 100% at 50% 50%, transparent 40%, rgba(0,0,0,0.55) 100%);
+}
+
+/* ---------- LAYOUT ---------- */
+
+.wrap {
+    position: relative;
+    z-index: 2;
+    width: 92%;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 60px 0 100px;
+}
+
+/* ---------- HEADER ---------- */
+
+.top-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--orange-soft);
+    background: rgba(255,122,41,0.08);
+    border: 1px solid rgba(255,122,41,0.25);
+    padding: 6px 14px;
+    border-radius: 100px;
+    margin-bottom: 26px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards;
+}
+
+.top-tag .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.6s ease-in-out infinite;
+}
+
+.hero h1 {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 800;
+    font-size: clamp(34px, 5.2vw, 56px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.1s forwards;
+}
+
+.hero h1 .grad {
+    background: linear-gradient(100deg, var(--orange) 0%, var(--orange-soft) 45%, var(--cyan) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.hero p {
+    margin-top: 16px;
+    max-width: 560px;
+    color: var(--text-dim);
+    font-size: 16px;
+    line-height: 1.6;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.2s forwards;
+}
+
+.hero-meta {
+    display: flex;
+    gap: 26px;
+    margin-top: 30px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.3s forwards;
+}
+
+.hero-meta span b { color: var(--orange-soft); font-weight: 600; }
+
+/* ---------- CARD ---------- */
+
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px;
+    margin-top: 26px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    position: relative;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.card.reveal {
+    animation: fadeUp 0.6s ease forwards;
+}
+
+.card::before {
+    content: "";
+    position: absolute;
+    top: -1px; left: -1px; right: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--orange), transparent);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
+
+.card:hover {
+    border-color: var(--border-hover);
+    box-shadow: 0 0 40px -12px rgba(255,122,41,0.18);
+}
+
+.card:hover::before { opacity: 1; }
+
+.card-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--orange-soft);
+    margin-bottom: 22px;
+}
+
+.card-label .num {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,122,41,0.4);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--orange);
+}
+
+.card h2.title {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    color: var(--text);
+}
+
+/* ---------- FORM ---------- */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-top: 22px;
+}
+
+.field {
+    position: relative;
+}
+
+.field label {
+    position: absolute;
+    top: -9px;
+    left: 14px;
+    background: var(--bg-soft);
+    padding: 0 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+}
+
+input[type="text"] {
+    width: 100%;
+    padding: 15px 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 14.5px;
+    outline: none;
+    transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+input[type="text"]::placeholder { color: var(--text-faint); }
+
+input[type="text"]:focus {
+    border-color: var(--orange);
+    background: rgba(255,122,41,0.04);
+}
+
+input[type="file"] {
+    width: 100%;
+    padding: 14px;
+    background: rgba(255,255,255,0.02);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    color: var(--text-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+}
+
+button {
+    margin-top: 22px;
+    padding: 14px 26px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(100deg, var(--orange), #ff9152);
+    color: #120a05;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 700;
+    font-size: 14.5px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 8px 24px -8px rgba(255,122,41,0.55);
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px -8px rgba(255,122,41,0.7);
+}
+
+button:active { transform: translateY(0); }
+
+button.ghost {
+    background: transparent;
+    border: 1px solid rgba(51,230,216,0.4);
+    color: var(--cyan);
+    box-shadow: none;
+}
+
+button.ghost:hover {
+    background: rgba(51,230,216,0.08);
+    box-shadow: 0 8px 24px -10px rgba(51,230,216,0.4);
+}
+
+.loading {
+    display: none;
+    margin-top: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--orange-soft);
+    align-items: center;
+    gap: 10px;
+}
+
+.loading.active { display: flex; }
+
+.loading .bar {
+    width: 90px;
+    height: 3px;
+    background: rgba(255,122,41,0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+}
+
+.loading .bar::after {
+    content: "";
+    position: absolute;
+    top: 0; left: -40%;
+    width: 40%; height: 100%;
+    background: var(--orange);
+    animation: loadSlide 1.1s ease-in-out infinite;
+}
+
+/* ---------- RESULT ---------- */
+
+.result { display: none; }
+
+.profile {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+}
+
+.profile-box {
+    background: rgba(255,255,255,0.025);
+    border: 1px solid var(--border);
+    padding: 18px;
+    border-radius: 12px;
+}
+
+.profile-box small {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+}
+
+.profile-box strong {
+    display: block;
+    margin-top: 8px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 16px;
+    color: var(--text);
+}
+
+/* SCORE */
+
+.score-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+}
+
+.score {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 800;
+    font-size: 52px;
+    background: linear-gradient(100deg, var(--orange), var(--cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.score-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+}
+
+.progress {
+    width: 100%;
+    height: 10px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 16px;
+    border: 1px solid var(--border);
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--orange), var(--cyan));
+    border-radius: 10px;
+    transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 0 12px rgba(255,122,41,0.6);
+}
+
+/* SKILLS */
+
+.skills-block h3 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    margin-top: 22px;
+}
+
+.skills-block:first-of-type h3 { margin-top: 0; }
+
+.skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.skill {
+    padding: 9px 15px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid;
+    opacity: 0;
+    transform: scale(0.9);
+    animation: popIn 0.4s ease forwards;
+}
+
+.matched {
+    background: rgba(74,222,128,0.08);
+    color: var(--green);
+    border-color: rgba(74,222,128,0.3);
+}
+
+.missing {
+    background: rgba(248,113,113,0.08);
+    color: var(--red);
+    border-color: rgba(248,113,113,0.3);
+}
+
+/* ROADMAP */
+
+.roadmap {
+    line-height: 1.8;
+    color: var(--text-dim);
+    font-size: 14.5px;
+}
+
+.roadmap h2 {
+    font-family: 'Poppins', sans-serif;
+    margin-top: 30px;
+    margin-bottom: 14px;
+    font-size: 19px;
+    color: var(--text);
+    position: relative;
+    padding-bottom: 10px;
+}
+
+.roadmap h2:first-child { margin-top: 0; }
+
+.roadmap h2::after {
+    content: "";
+    position: absolute;
+    left: 0; bottom: 0;
+    width: 46px;
+    height: 3px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--orange), var(--cyan));
+}
+
+.roadmap h3 {
+    font-family: 'JetBrains Mono', monospace;
+    margin-top: 20px;
+    margin-bottom: 10px;
+    color: var(--orange-soft);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    background: rgba(255,122,41,0.08);
+    padding: 6px 14px;
+    border-radius: 100px;
+    border: 1px solid rgba(255,122,41,0.25);
+}
+
+.roadmap p {
+    margin-bottom: 14px;
+    padding: 16px 18px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.roadmap ul { margin: 10px 0 16px 0; list-style: none; }
+
+.roadmap li {
+    margin-bottom: 10px;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--orange);
+    border-radius: 10px;
+}
+
+.roadmap strong { color: var(--text); }
+
+/* ---------- ANIMATIONS ---------- */
+
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+@keyframes loadSlide {
+    0% { left: -40%; }
+    100% { left: 100%; }
+}
+
+@keyframes popIn {
+    to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+
+@media (max-width: 700px) {
+    .form-grid, .profile { grid-template-columns: 1fr; }
+    .hero-meta { flex-wrap: wrap; gap: 14px; }
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="scanline-overlay"></div>
+<div class="noise-vignette"></div>
+
+<div class="wrap">
+
+    <div class="hero">
+        <div class="top-tag"><span class="dot"></span> SYSTEM ONLINE — SKILL ENGINE v2</div>
+        <h1>Find your <span class="grad">skill gap.</span><br>Close it with AI.</h1>
+        <p>Drop in your profile, get an instant readiness score, a matched-vs-missing skill breakdown, and a personalized roadmap generated in real time.</p>
+        <div class="hero-meta">
+            <span>MODE: <b>ANALYSIS</b></span>
+            <span>ENGINE: <b>AI-DRIVEN</b></span>
+            <span>OUTPUT: <b>REALTIME</b></span>
+        </div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="card reveal">
+        <div class="card-label"><span class="num">01</span> Student Profile</div>
+
+        <form id="studentForm">
+            <div class="form-grid">
+
+                <div class="field">
+                    <label>Name</label>
+                    <input type="text" id="name" placeholder="Your Name" required>
+                </div>
+
+                <div class="field">
+                    <label>Education</label>
+                    <input type="text" id="education" placeholder="e.g. Polytechnic" required>
+                </div>
+
+                <div class="field">
+                    <label>Career Goal</label>
+                    <input type="text" id="career_goal" placeholder="e.g. Backend Developer" required>
+                </div>
+
+                <div class="field">
+                    <label>Skills</label>
+                    <input type="text" id="skills" placeholder="Python, C, HTML" required>
+                </div>
+
+            </div>
+
+            <button type="submit">Analyze My Skills →</button>
+
+            <div class="loading" id="loading">
+                <div class="bar"></div>
+                AI is analyzing your profile...
+            </div>
+        </form>
+    </div>
+
+
+    <!-- RESULT -->
+    <div class="result" id="result">
+
+        <div class="card reveal">
+            <div class="card-label"><span class="num">02</span> Your Profile</div>
+            <div class="profile">
+                <div class="profile-box"><small>Name</small><strong id="resultName"></strong></div>
+                <div class="profile-box"><small>Education</small><strong id="resultEducation"></strong></div>
+                <div class="profile-box"><small>Career Goal</small><strong id="resultCareer"></strong></div>
+            </div>
+        </div>
+
+        <div class="card reveal">
+            <div class="card-label"><span class="num">03</span> Career Readiness</div>
+            <div class="score-row">
+                <div class="score" id="score">0%</div>
+                <div class="score-tag">MATCH SCORE</div>
+            </div>
+            <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+        </div>
+
+        <div class="card reveal">
+            <div class="card-label"><span class="num">04</span> Skill Analysis</div>
+
+            <div class="skills-block">
+                <h3 style="color: var(--green);">✓ Matched Skills</h3>
+                <div class="skills" id="matchedSkills"></div>
+            </div>
+
+            <div class="skills-block">
+                <h3 style="color: var(--red);">✕ Missing Skills</h3>
+                <div class="skills" id="missingSkills"></div>
+            </div>
+        </div>
+
+        <div class="card reveal">
+            <div class="card-label"><span class="num">05</span> AI Personalized Roadmap</div>
+            <div class="roadmap" id="roadmap"></div>
+        </div>
+
+        <div class="card reveal">
+            <div class="card-label"><span class="num">06</span> Certificate → Internship Finder</div>
+
+            <input type="file" id="certificateInput" accept="image/*,.pdf">
+
+            <button type="button" class="ghost" id="certBtn">Find Internships from Certificate ⌕</button>
+
+            <div class="loading" id="certLoading">
+                <div class="bar"></div>
+                Reading your certificate...
+            </div>
+
+            <div class="roadmap" id="certResult" style="margin-top:18px;"></div>
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+/* ---------- BACKGROUND PARTICLE NETWORK ---------- */
+
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let w, h, particles;
+
+function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const COUNT = Math.min(70, Math.floor((w * h) / 22000));
+
+function initParticles() {
+    particles = [];
+    for (let i = 0; i < COUNT; i++) {
+        particles.push({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: (Math.random() - 0.5) * 0.35,
+            r: Math.random() * 1.6 + 0.6
+        });
+    }
+}
+initParticles();
+
+const mouse = { x: null, y: null };
+window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+});
+
+function tick() {
+    ctx.clearRect(0, 0, w, h);
+
+    for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+
+        if (mouse.x !== null) {
+            const dx = p.x - mouse.x;
+            const dy = p.y - mouse.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < 120) {
+                p.x += dx / dist * 0.6;
+                p.y += dy / dist * 0.6;
+            }
+        }
+
+        for (let j = i + 1; j < particles.length; j++) {
+            const q = particles[j];
+            const dx = p.x - q.x;
+            const dy = p.y - q.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            if (dist < 140) {
+                ctx.strokeStyle = `rgba(255,122,41,${(1 - dist / 140) * 0.16})`;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(q.x, q.y);
+                ctx.stroke();
+            }
+        }
+
+        ctx.fillStyle = 'rgba(255,178,122,0.7)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    requestAnimationFrame(tick);
+}
+tick();
+
+
+/* ---------- SCROLL REVEAL ---------- */
+
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            entry.target.style.animationDelay = "0s";
+            entry.target.classList.add('reveal');
+            observer.unobserve(entry.target);
+        }
+    });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.card').forEach(card => observer.observe(card));
+
+
+/* ---------- FORM LOGIC (unchanged backend contract) ---------- */
+
+document.getElementById("studentForm").addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const loading = document.getElementById("loading");
+    loading.classList.add("active");
+
+    const skills = document.getElementById("skills").value.split(",").map(s => s.trim());
+    const careerGoal = document.getElementById("career_goal").value;
+
+    try {
+
+        const studentResponse = await fetch("/api/student", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name: document.getElementById("name").value,
+                education: document.getElementById("education").value,
+                career_goal: careerGoal,
+                skills: skills
+            })
+        });
+
+        const studentResult = await studentResponse.json();
+
+        if (!studentResponse.ok) { alert(studentResult.error); return; }
+
+        const response = await fetch("/api/analyze", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ skills: skills, career_goal: careerGoal })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) { alert(result.error); return; }
+
+        document.getElementById("resultName").innerText = document.getElementById("name").value;
+        document.getElementById("resultEducation").innerText = document.getElementById("education").value;
+        document.getElementById("resultCareer").innerText = result.career;
+
+        const total = result.required_skills.length;
+        const matched = result.matched_skills.length;
+        const percentage = total === 0 ? 0 : Math.round((matched / total) * 100);
+
+        document.getElementById("score").innerText = percentage + "%";
+        document.getElementById("progressBar").style.width = percentage + "%";
+
+        const matchedContainer = document.getElementById("matchedSkills");
+        matchedContainer.innerHTML = "";
+        result.matched_skills.forEach((skill, i) => {
+            matchedContainer.innerHTML += `<span class="skill matched" style="animation-delay:${i * 0.06}s">✓ ${skill}</span>`;
+        });
+
+        const missingContainer = document.getElementById("missingSkills");
+        missingContainer.innerHTML = "";
+        result.missing_skills.forEach((skill, i) => {
+            missingContainer.innerHTML += `<span class="skill missing" style="animation-delay:${i * 0.06}s">${skill}</span>`;
+        });
+
+        let roadmapHtml = result.ai_roadmap
+            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+            .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+            .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+            .replace(/^- (.*)$/gm, "<li>$1</li>")
+            .replace(/(<li>.*<\/li>\n?)+/g, match => "<ul>" + match + "</ul>")
+            .split("\n\n")
+            .map(block => block.startsWith("<h") || block.startsWith("<ul") ? block : `<p>${block}</p>`)
+            .join("");
+
+        document.getElementById("roadmap").innerHTML = roadmapHtml;
+
+        document.getElementById("result").style.display = "block";
+        document.querySelectorAll('.result .card').forEach(card => observer.observe(card));
+        document.getElementById("result").scrollIntoView({ behavior: "smooth" });
+
+    } catch (error) {
+        alert("Something went wrong. Check your Flask server.");
+        console.error(error);
+    } finally {
+        loading.classList.remove("active");
+    }
+
+});
+
+
+document.getElementById("certBtn").addEventListener("click", async function() {
+
+    const fileInput = document.getElementById("certificateInput");
+    const file = fileInput.files[0];
+
+    if (!file) { alert("Pehle certificate image select kar"); return; }
+
+    const certLoading = document.getElementById("certLoading");
+    certLoading.classList.add("active");
+
+    const reader = new FileReader();
+
+    reader.onload = async function() {
+
+        const base64Image = reader.result.split(",")[1];
+        const careerGoal = document.getElementById("career_goal").value;
+        const fileType = file.type === "application/pdf" ? "pdf" : "image";
+
+        try {
+
+          const response = await fetch("/api/certificate-analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ image: base64Image, career_goal: careerGoal, file_type: fileType })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) { alert(result.error); return; }
+
+            document.getElementById("certResult").innerHTML =
+                result.result
+                    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+                    .replace(/^## (.*)$/gm, "<h3>$1</h3>")
+                    .replace(/^- (.*)$/gm, "<li>$1</li>")
+                    .replace(/(<li>.*<\/li>\n?)+/g, match => "<ul>" + match + "</ul>")
+                    .replace(/\n/g, "");
+
+        } catch (error) {
+            alert("Something went wrong");
+            console.error(error);
+        } finally {
+            certLoading.classList.remove("active");
+        }
+    };
+
+    reader.readAsDataURL(file);
+
+});
+
+</script>
+
+</body>
+</html>

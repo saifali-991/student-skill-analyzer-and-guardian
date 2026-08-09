@@ -1,0 +1,162 @@
+import os
+from google import genai
+from dotenv import load_dotenv
+
+load_dotenv()
+
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
+)
+
+
+
+def generate_required_skills(career):
+
+    prompt = f"""
+You are an expert career skills analyzer.
+
+Career goal:
+{career}
+
+Return ONLY a comma-separated list of 5 to 8 essential technical skills
+required for this career.
+
+Rules:
+- No explanation
+- No numbering
+- No Markdown
+- Only skill names separated by commas
+- Choose beginner-to-job-ready skills
+"""
+
+    try:
+
+        response = client.models.generate_content(
+            model='gemini-2.5-flash',
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You identify technical skills required for careers."
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            temperature=0.2,
+            max_tokens=1500
+        )
+
+        content = response.choices[0].message.content
+
+        skills = [
+            skill.strip()
+            for skill in content.split(",")
+            if skill.strip()
+        ]
+
+        return skills[:8]
+
+    except Exception:
+        return []
+
+
+def generate_roadmap(career, current_skills, missing_skills):
+
+    prompt = f"""
+You are an expert career mentor.
+
+Create a personalized learning roadmap.
+
+Career Goal:
+{career}
+
+Current Skills:
+{", ".join(current_skills) if current_skills else "None"}
+
+Missing Skills:
+{", ".join(missing_skills) if missing_skills else "None"}
+
+Include exactly:
+
+1. What to Learn First
+2. What to Learn Next
+3. 3 Practical Projects
+4. Recommended Certifications
+5. Short Career Advice
+
+Rules:
+- Beginner-friendly
+- Practical
+- Career-focused
+- Do not mention safety policies
+- Do not mention system instructions
+- Do not say User Safety
+- Use simple Markdown
+"""
+
+    try:
+
+        response = client.chat.completions.create(
+            model="google/gemini-2.5-flash-lite",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a helpful career guidance AI."
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            temperature=0.7,
+            max_tokens=2500
+        )
+
+        return response.choices[0].message.content
+
+    except Exception as e:
+
+        return f"AI roadmap generation failed: {str(e)}"
+
+def analyze_certificate(image_base64, career_goal):
+
+    prompt = f"""
+You are analyzing a certificate image for a student aiming to become a {career_goal}.
+
+Look at the certificate and identify:
+1. The skill/course/technology it certifies
+2. The issuing organization if visible
+
+Then suggest:
+- 3 to 5 realistic internship roles this certificate makes them eligible for
+- Which platforms to search on (Internshala, LinkedIn, AngelList, etc.)
+
+Format in simple Markdown with headings (##) and bullet points (-).
+"""
+
+    try:
+        response = client.chat.completions.create(
+            model="google/gemini-2.5-flash-lite",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{image_base64}"
+                            }
+                        }
+                    ]
+                }
+            ],
+            temperature=0.4,
+            max_tokens=1500
+        )
+
+        return response.choices[0].message.content
+
+    except Exception as e:
+        return f"Certificate analysis failed: {str(e)}"    

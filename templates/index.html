@@ -566,6 +566,51 @@ button.ghost:hover {
     .hero-meta { flex-wrap: wrap; gap: 14px; }
 }
 
+/* ---------- MADE BY SAIF ---------- */
+
+.made-by {
+    position: fixed;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%) rotate(90deg);
+    transform-origin: center;
+
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    color: var(--text-faint);
+
+    padding: 8px 14px;
+    border: 1px solid rgba(255,122,41,0.25);
+    border-radius: 6px;
+    background: rgba(255,122,41,0.04);
+
+    z-index: 10;
+    opacity: 0.8;
+    transition: all 0.3s ease;
+}
+
+.made-by span {
+    color: var(--orange-soft);
+    font-weight: 600;
+}
+
+.made-by:hover {
+    color: var(--text-dim);
+    border-color: rgba(255,122,41,0.55);
+    box-shadow: 0 0 18px rgba(255,122,41,0.15);
+    opacity: 1;
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+    .made-by {
+        right: 3px;
+        font-size: 8px;
+        letter-spacing: 0.12em;
+        padding: 5px 8px;
+    }
+}
 </style>
 </head>
 
@@ -574,6 +619,9 @@ button.ghost:hover {
 <canvas id="bgCanvas"></canvas>
 <div class="scanline-overlay"></div>
 <div class="noise-vignette"></div>
+<div class="made-by">
+    MADE BY <span>SAIF</span>
+</div>
 
 <div class="wrap">
 
